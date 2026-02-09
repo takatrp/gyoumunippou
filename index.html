@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>業務日報入力（にんべんフード様用）</title>
+    <style>
+        body { font-family: "Helvetica Neue", Arial, sans-serif; background-color: #f4f4f4; padding: 20px; color: #333; }
+        .container { max-width: 900px; margin: 0 auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { text-align: center; color: #d35400; margin-bottom: 20px; border-bottom: 2px solid #d35400; padding-bottom: 10px; }
+        h2 { font-size: 1.2em; background: #ffe0b2; padding: 10px; border-left: 5px solid #ff9800; margin-top: 30px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input[type="text"], input[type="date"], input[type="number"], select { width: 100%; padding: 8px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 4px; }
+        .row { display: flex; gap: 15px; flex-wrap: wrap; }
+        .col { flex: 1; min-width: 200px; }
+        
+        /* テーブルスタイル */
+        table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f9f9f9; }
+        .amount-input { text-align: right; }
+        
+        /* ボタン */
+        .btn { padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-right: 10px; }
+        .btn-add { background-color: #2196F3; color: white; }
+        .btn-delete { background-color: #ff5252; color: white; padding: 5px 10px; font-size: 12px; }
+        .btn-save { background-color: #4CAF50; color: white; width: 100%; margin-top: 20px; font-weight: bold; font-size: 18px; }
+        .btn:hover { opacity: 0.9; }
+
+        .total-display { text-align: right; font-weight: bold; font-size: 1.1em; color: #d35400; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>業務日報入力ツール</h1>
+
+    <div class="row">
+        <div class="col">
+            <label>店舗名</label>
+            <select id="storeName">
+                <option value="001">炭鶏</option>
+            </select>
+        </div>
+        <div class="col">
+            <label>日付</label>
+            <input type="date" id="reportDate">
+        </div>
+        <div class="col">
+            <label>入力者名</label>
+            <input type="text" id="reporterName" placeholder="氏名を入力">
+        </div>
+    </div>
+
+    <h2>1. 売上入力</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>科目</th>
+                <th>フード売上 (部門110)</th>
+                <th>ドリンク売上 (部門120)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>ランチ (4112)</td>
+                <td><input type="number" class="amount-input sales-input" data-code="4112" data-dept="110" value="0"></td>
+                <td><input type="number" class="amount-input sales-input" data-code="4112" data-dept="120" value="0"></td>
+            </tr>
+            <tr>
+                <td>ディナー (4113)</td>
+                <td><input type="number" class="amount-input sales-input" data-code="4113" data-dept="110" value="0"></td>
+                <td><input type="number" class="amount-input sales-input" data-code="4113" data-dept="120" value="0"></td>
+            </tr>
+            <tr>
+                <td>ウーバー (4114)</td>
+                <td><input type="number" class="amount-input sales-input" data-code="4114" data-dept="110" value="0"></td>
+                <td><input type="number" class="amount-input sales-input" data-code="4114" data-dept="120" value="0"></td>
+            </tr>
+            <tr>
+                <td>テイクアウト (4116)</td>
+                <td><input type="number" class="amount-input sales-input" data-code="4116" data-dept="110" value="0"></td>
+                <td><input type="number" class="amount-input sales-input" data-code="4116" data-dept="120" value="0"></td>
+            </tr>
+        </tbody>
+    </table>
+    <div class="total-display">売上合計: <span id="totalSales">0</span> 円</div>
+
+    <h2>2. 仕入・経費入力</h2>
+    <p style="font-size:0.9em; color:#666;">※レシートを見ながら入力してください。「行を追加」で増やせます。</p>
+    
+    <table id="expenseTable">
+        <thead>
+            <tr>
+                <th>取引先</th>
+                <th>支払方法</th>
+                <th>品目(部門)</th>
+                <th>税込金額</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            </tbody>
+    </table>
+    <button type="button" class="btn btn-add" onclick="addExpenseRow()">＋ 行を追加</button>
+
+    <button type="button" class="btn btn-save" onclick="generateCSV()">会計ソフト連携用CSVをダウンロード</button>
+</div>
+
+<script>
+    // 初期設定：日付を今日にする
+    document.getElementById('reportDate').valueAsDate = new Date();
+
+    // マスタデータ（Excelから抽出した一部）
+    const SUPPLIERS = [
+        { code: "100143", name: "Aプライス（食品清涼飲料水）", defaultDept: "110" },
+        { code: "100133", name: "シーフード渡辺", defaultDept: "120" },
+        { code: "100105", name: "セラーハウス北野坂", defaultDept: "120" },
+        { code: "100154", name: "Aプライス（食品以外）", defaultDept: "190" },
+        { code: "100148", name: "佐川急便", defaultDept: "190" },
+        { code: "999999", name: "その他", defaultDept: "190" }
+    ];
+
+    // 初期の行を追加
+    addExpenseRow();
+
+    // 売上の合計計算
+    document.querySelectorAll('.sales-input').forEach(input => {
+        input.addEventListener('input', calculateTotal);
+    });
+
+    function calculateTotal() {
+        let total = 0;
+        document.querySelectorAll('.sales-input').forEach(input => {
+            total += Number(input.value);
+        });
+        document.getElementById('totalSales').textContent = total.toLocaleString();
+    }
+
+    // 経費行の追加機能
+    function addExpenseRow() {
+        const tbody = document.querySelector("#expenseTable tbody");
+        const tr = document.createElement("tr");
+
+        // 取引先セレクトボックス作成
+        let options = `<option value="">選択してください</option>`;
+        SUPPLIERS.forEach(sup => {
+            options += `<option value="${sup.code}" data-dept="${sup.defaultDept}">${sup.name}</option>`;
+        });
+
+        tr.innerHTML = `
+            <td><select class="supplier-select" onchange="autoSelectDept(this)">${options}</select></td>
+            <td>
+                <select class="payment-type">
+                    <option value="kake">掛仕入（後払い）</option>
+                    <option value="cash">現金払い</option>
+                </select>
+            </td>
+            <td>
+                <select class="dept-select">
+                    <option value="110">フード仕入(110)</option>
+                    <option value="120">ドリンク仕入(120)</option>
+                    <option value="190">消耗品・経費(190)</option>
+                </select>
+            </td>
+            <td><input type="number" class="expense-amount" value="0" style="text-align:right;"></td>
+            <td><button type="button" class="btn btn-delete" onclick="deleteRow(this)">削除</button></td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    // 取引先を選んだら部門を自動セット
+    function autoSelectDept(selectElem) {
+        const selectedOption = selectElem.options[selectElem.selectedIndex];
+        const defaultDept = selectedOption.getAttribute('data-dept');
+        const row = selectElem.closest('tr');
+        if(defaultDept) {
+            row.querySelector('.dept-select').value = defaultDept;
+        }
+    }
+
+    function deleteRow(btn) {
+        const row = btn.closest('tr');
+        row.remove();
+    }
+
+    // --- CSV生成ロジック (最重要部分) ---
+    function generateCSV() {
+        const date = document.getElementById('reportDate').value; // 2023-09-25
+        if(!date) { alert("日付を入力してください"); return; }
+        
+        let csvContent = [];
+        
+        // CSVヘッダー（Excelの「仕訳データ」部分に合わせています）
+        const header = [
+            "種類","課税区分","税率","P/L部門","借方コード","借方科目","補助コード",
+            "B/S部門管理","貸方コード","貸方科目","補助コード","B/S部門管理",
+            "取引先コード","取引先名","摘要","税込金額","日付"
+        ];
+        csvContent.push(header.join(","));
+
+        // 1. 売上データの変換
+        const salesInputs = document.querySelectorAll('.sales-input');
+        salesInputs.forEach(input => {
+            const amount = Number(input.value);
+            if (amount > 0) {
+                const code = input.getAttribute('data-code'); // 4112 etc
+                const dept = input.getAttribute('data-dept'); // 110 or 120
+                const itemName = code === "4112" ? "ランチ" : (code === "4113" ? "ディナー" : "売上");
+                
+                // 売上の仕訳行を作成
+                // 借方: 現金など(9992) / 貸方: 売上(code)
+                const row = [
+                    "売上", "1", "10", dept, "9992", "資金外諸口", "", 
+                    "", code, itemName, "", "", 
+                    "", "", `日報売上 ${itemName}`, amount, date
+                ];
+                csvContent.push(row.join(","));
+            }
+        });
+
+        // 2. 経費データの変換
+        const expenseRows = document.querySelectorAll("#expenseTable tbody tr");
+        expenseRows.forEach(tr => {
+            const supplierSelect = tr.querySelector(".supplier-select");
+            const paymentType = tr.querySelector(".payment-type").value;
+            const dept = tr.querySelector(".dept-select").value;
+            const amount = Number(tr.querySelector(".expense-amount").value);
+
+            if (amount > 0 && supplierSelect.value) {
+                const supCode = supplierSelect.value;
+                const supName = supplierSelect.options[supplierSelect.selectedIndex].text;
+                
+                // 科目の判定
+                let debitCode = "5211"; // 商品仕入高
+                let debitName = "商品仕入高";
+                if (dept === "190") {
+                    debitCode = "6225"; // 消耗品費（仮）
+                    debitName = "消耗品費";
+                }
+
+                // 貸方科目の判定
+                let creditCode = "2112"; // 買掛金
+                let creditName = "買掛金";
+                let typeName = "掛仕入";
+
+                if (paymentType === "cash") {
+                    creditCode = "1111"; // 現金
+                    creditName = "現金";
+                    typeName = "現金仕入";
+                }
+
+                const row = [
+                    typeName, "5", "8", dept, debitCode, debitName, "",
+                    "", creditCode, creditName, "001", "001",
+                    supCode, supName, `日報 ${typeName}`, amount, date
+                ];
+                csvContent.push(row.join(","));
+            }
+        });
+
+        // CSVファイルの作成とダウンロード
+        const csvString = "\uFEFF" + csvContent.join("\r\n"); // BOM付きで文字化け防止
+        const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        link.setAttribute("href", url);
+        link.setAttribute("download", `日報データ_${date}.csv`);
+        link.style.visibility = 'hidden';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+</script>
+
+</body>
+</html>
